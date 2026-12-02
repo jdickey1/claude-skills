@@ -69,6 +69,18 @@ Used by query #18. Regex-based classification:
 | Commercial | best, top, review, comparison, vs, versus, alternative, compared |
 | Navigational | login, sign in, dashboard, account, support, contact, address, phone, hours |
 
+### Query shape (overlapping, not exclusive)
+
+Shape segments sit beside intent. A query can be in several. Prompt-style and long queries are a free proxy for AI-shaped demand. They are not AI-engine data, so do not pool them with the Google generative-AI or Bing AI Performance reports. Anonymized queries are excluded, so long-tail counts are a floor. The seo plugin's `query-segments.sql` runs the same set on `seo_db` in Postgres syntax (`\m`/`\M`, not `\b`).
+
+| Segment | RE2 pattern |
+|---------|-------------|
+| eight_plus_words | `^(?:\S+\s+){7,}\S+$` |
+| question_led | `(?i)^(who\|what\|when\|where\|why\|how\|which\|can\|could\|should\|would\|will\|do\|does\|did\|is\|are\|was\|were\|has\|have)\b` |
+| prompt_style | `(?i)^(give me\|show me\|help me\|explain\|recommend\|suggest\|generate\|summari[sz]e\|create\|list\|compare\|find me\|tell me)\b` |
+| comparison | `(?i)\b(vs\|versus\|compare\|compared\|comparing\|alternatives?\|instead of\|better than\|difference between)\b` |
+| local_intent | `(?i)\b(near me\|nearby\|nearest\|open now)\b` (add the site's city names) |
+
 ## Composite Analyses
 
 Two analyses combine multiple queries:
@@ -629,6 +641,8 @@ WHERE data_date BETWEEN DATE_SUB(@end_date, INTERVAL (@days - 1) DAY) AND @end_d
 GROUP BY 1
 ORDER BY total_clicks DESC
 ```
+
+**Shape variant:** to segment by shape, use `UNNEST` over the Query shape table above. Use one `REGEXP_CONTAINS` per segment, then `GROUP BY segment`, because a query can match more than one segment. Do not add shape to the `CASE`, which keeps only the first match.
 
 ### Query 19: N-Gram Analysis
 
