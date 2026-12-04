@@ -51,7 +51,7 @@ Absence of the key means durable — either never evaluated, or treated as lasti
 Name it in the condition when it isn't the model:
 
 - **Model clock** — expires when a release absorbs the capability. The `model-watch` SessionStart hook fires on new model IDs, so these get noticed automatically.
-- **Tooling clock** — expires when a tool stops being broken (extractors, CLIs, APIs). **No model-arrival hook will ever fire for these.** `web-reader` is the standing example: tagged, but effectively unwatched.
+- **Tooling clock** — expires when a tool stops being broken (extractors, CLIs, APIs). **No model-arrival hook will ever fire for these.** The former `web-reader` plugin was the standing example: tagged, but effectively unwatched.
 - **Infra clock** — expires when infrastructure changes underneath it.
 
 A tag on the tooling or infra clock is a note to your future self, not a trigger. Do not assume it will page you.
@@ -68,7 +68,7 @@ It is not a deprecation marker and not a removal queue. It is inert — the load
 
 `expires_when:` must start at column 0 in the frontmatter. This is not style — it is load-bearing.
 
-`skill-doctor --fix` rewrites the `description:` field using the description-rewrite regex in skill-doctor's `--fix` path (`plugins/skill-doctor/bin/skill-doctor.mjs`). That regex is roughly:
+`skill-doctor --fix` rewrites the `description:` field using the description-rewrite regex in skill-doctor's `--fix` path (`scripts/skill-doctor.mjs` in this skill). That regex is roughly:
 
 ```
 /^description:\s*.*(?:\r?\n[ \t]+\S.*)*/m

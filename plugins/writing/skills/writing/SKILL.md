@@ -1,7 +1,7 @@
 ---
 name: writing
-description: Use when writing any content, copy, social posts, articles, blog posts, website text, emails, newsletters, headlines, descriptions, or any text that will be read by humans. Also use when reviewing or editing AI-generated text for quality.
-version: 2.11.0
+description: Use when writing any content, copy, social posts, articles, blog posts, website text, emails, newsletters, headlines, descriptions, or any text that will be read by humans. Also use when reviewing or editing AI-generated text for quality, auditing a draft against a voice, or repurposing one long piece across platforms.
+version: 2.12.0
 effort: high
 expires_when: "Claude's unprompted prose drops the em dashes, banned buzzwords, corrective reframes, copula avoidance, and slop patterns, retiring the tic-suppression apparatus and self-audit; the voice-precedence machinery (rule #15, pre-write context check), the org brand roster, headlines.md, and persuasion-frameworks.md stay"
 ---
@@ -395,6 +395,8 @@ Read the appropriate reference before writing:
 - **Persuasion frameworks**: See [references/persuasion-frameworks.md](references/persuasion-frameworks.md)
 - **Interview scripts**: See [references/interview-scripts.md](references/interview-scripts.md)
 - **Project & technical work summaries (recaps, "what we did" lists)**: See [references/project-summaries.md](references/project-summaries.md)
+- **Repurposing one long piece into newsletter, X, LinkedIn, and article versions**: See [references/repurposing.md](references/repurposing.md)
+- **Voice audit (checking an existing draft against a voice before it ships)**: See [references/voice-audit.md](references/voice-audit.md)
 
 ## Self-Audit Pass
 
@@ -444,6 +446,8 @@ FINAL:
 For autoresearch evals, manual review, or pre-publish gates, use the **twelve binary quality checks** in [references/quality-checks.md](references/quality-checks.md). The reference defines: voice/channel context overrides, EVAL 1-12 (em dashes, banned buzzwords, contractions, rhythm, evidence, opener, AI slop, corrective reframing, copula avoidance, self-audit, editorial-edit tics, elected-official title-first), greppable patterns where checkable, and the two guard assertions (word-count vs. quality, format-specific rule preservation).
 
 The pre-publish checklist below is the human-facing version of these checks; the quality-checks.md reference is the machine-checkable version.
+
+To review a draft that already exists against a project's voice, with a severity-ranked violation report and in-voice fixes, use [references/voice-audit.md](references/voice-audit.md).
 
 ## Pre-Publish Checklist
 

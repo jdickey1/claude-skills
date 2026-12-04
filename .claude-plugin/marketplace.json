@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "claude-skills",
-  "description": "Production-tested skills for security auditing, writing, adversarial refinement, and web tools",
+  "description": "Production-tested skills for content digests, writing, security auditing, Search Console analysis, and skill authoring",
   "owner": {
     "name": "James Dickey",
     "url": "https://github.com/jdickey1"
@@ -16,71 +16,22 @@
     },
     {
       "name": "writing",
-      "description": "Research-backed writing standards for human-quality content. Anti-AI detection, headline optimization, platform guides for X, LinkedIn, web copy, and persuasive talk decks, persuasion frameworks, and pre-publish quality gates.",
+      "description": "Research-backed writing standards for human-quality content. Anti-AI detection, headline optimization, platform guides for X, LinkedIn, web copy, and persuasive talk decks, persuasion frameworks, and pre-publish quality gates. Includes long-form repurposing specs and a voice-audit checklist.",
       "source": "./plugins/writing",
       "category": "productivity",
       "homepage": "https://github.com/jdickey1/claude-skills"
     },
     {
-      "name": "web-reader",
-      "description": "Fetches web page content as clean markdown for analysis and processing.",
-      "source": "./plugins/web-reader",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
       "name": "digest",
-      "description": "Fetches any web page or X/Twitter post, analyzes content, saves structured analysis to Obsidian, and recommends actionable uses including content ideas, action items, and project connections.",
+      "description": "Fetches a web page, X/Twitter post, GitHub repo, YouTube video, or local file, saves structured analysis to Obsidian, and recommends actionable uses. Includes batch mode for five or more URLs (triage, depth, synthesis matrix).",
       "source": "./plugins/digest",
       "category": "productivity",
       "homepage": "https://github.com/jdickey1/claude-skills"
     },
     {
       "name": "skill-creator",
-      "description": "Create, test, harden, and continuously improve Claude Code skills. Unified workflow combining eval infrastructure, TDD methodology, and self-improving learning loops.",
+      "description": "Create, test, harden, and continuously improve Claude Code skills. Eval infrastructure, learning loops, expires_when, overlay and marketplace conventions, plus static skill lint (formerly skill-doctor).",
       "source": "./plugins/skill-creator",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "interconnection-audit",
-      "description": "Audits Obsidian vault for missing cross-note connections. Scans all notes, discovers relationships using typed signals, scores vault interconnection health, and proposes frontmatter connections with context lines optimized for LLM efficiency.",
-      "source": "./plugins/interconnection-audit",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "md-to-docx",
-      "description": "Convert Markdown files to Word documents (.docx) using pandoc.",
-      "source": "./plugins/md-to-docx",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "overnight-optimizer",
-      "description": "General-purpose autonomous experiment runner for Claude Code. Implements the autoresearch pattern (modify, eval, keep/revert, repeat) to optimize any target: prompts, configs, code, templates.",
-      "source": "./plugins/overnight-optimizer",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "plan-review",
-      "description": "Thorough plan review before implementation. Two modes: /plan-review (4-section standard review) and /plan-mega-review (10-section exhaustive review). Challenges scope, reviews architecture/code quality/tests/performance/security/observability/deployment.",
-      "source": "./plugins/plan-review",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "setup-audit",
-      "description": "Audit Claude Code setup for dead weight \u2014 default-behavior overlap, contradictions, redundancy, one-off fixes, and vagueness across CLAUDE.md files, skills, and memories. Semantic review of whether your rules earn their keep; pair with skill-doctor for mechanical static lint of skill files.",
-      "source": "./plugins/setup-audit",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "verify-memories",
-      "description": "Verify machine-checkable rules in auto-memory feedback entries. Sweeps memory files for verify: frontmatter blocks and runs checks.",
-      "source": "./plugins/verify-memories",
       "category": "productivity",
       "homepage": "https://github.com/jdickey1/claude-skills"
     },
@@ -92,65 +43,9 @@
       "homepage": "https://github.com/jdickey1/claude-skills"
     },
     {
-      "name": "autoreason",
-      "description": "Adversarial refinement for subjective content through multi-agent debate. Eliminates LLM sycophancy and over-compromise via context-isolated critic, author, synthesizer, and blind judge agents that iterate until convergence.",
-      "source": "./plugins/autoreason",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "annealing-prompts",
-      "description": "Prompt optimization methodology for cheap-model LLM pipelines. Three-phase mutation diversity rules (bootstrap / generalize / polish), train/val/holdout splits, and overfitting-resistant graduation metrics for iteratively refining prompts that need Haiku-grade cost at Opus-grade quality.",
-      "source": "./plugins/annealing-prompts",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "system-compare",
-      "description": "Head-to-head comparison of two skills, plugins, tools, or systems. Forces a WHO-WINS verdict per dimension, scores both on 10 fitness vectors, and produces a ranked steal list. Use when deciding keep/merge/deprecate, evaluating an external repo against your stack, or asking whether something is actually a skill or a system.",
-      "source": "./plugins/system-compare",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "hearing-transcript",
-      "description": "Clean up auto-generated transcripts of legislative hearings (committee, council, board). Builds a domain glossary from the witness list and committee membership, fixes ASR errors, disambiguates the roll call deterministically (Chair, Vice Chair, then alphabetical by last name), and produces a manual-review report with video timestamps.",
-      "source": "./plugins/hearing-transcript",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "gmail-mcp",
-      "description": "Read-only Gmail MCP server. Search and read messages over the official Gmail API. Four tools: search_emails, read_email, get_thread, list_labels. OAuth credentials live in the OS keychain or a 0600 file \u2014 no tokens in your config.",
-      "source": "./plugins/gmail-mcp",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "grill-me",
-      "description": "Socratic pressure-testing skill. Asks one focused question at a time about a plan, design, or decision until the user has named the real tradeoffs, failure modes, and what would change their mind. Different from plan-review (one-shot audit) and brainstorming (generative). Trigger with /grill-me or phrases like 'grill me on', 'pressure-test this', 'stress-test my thinking'.",
-      "source": "./plugins/grill-me",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
       "name": "google-contacts-mcp",
-      "description": "Google Contacts MCP server. Six tools (search, get, list labels, apply label, remove label, update contact). Grants OAuth scopes contacts.readonly + contacts.other.readonly + contacts (full write); mutations are tool-limited to label CRUD and additive-only field updates. OAuth credentials live in the macOS keychain \u2014 no tokens in your config.",
+      "description": "Google Contacts MCP server. Six tools (search, get, list labels, apply label, remove label, update contact). Grants OAuth scopes contacts.readonly + contacts.other.readonly + contacts (full write); mutations are tool-limited to label CRUD and additive-only field updates. OAuth credentials live in the macOS keychain — no tokens in your config.",
       "source": "./plugins/google-contacts-mcp",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "visual-package",
-      "description": "Clone an incumbent visual system for posters, carousels, one-pagers, leave-behinds, and clip packets. Generic gate only. If a shop overlay skill named shop-visuals is installed, load it; that overlay owns runbooks and stems.",
-      "source": "./plugins/visual-package",
-      "category": "productivity",
-      "homepage": "https://github.com/jdickey1/claude-skills"
-    },
-    {
-      "name": "skill-doctor",
-      "description": "Static lint over Claude Code skill files. Catches invalid frontmatter, broken script references, orphan scripts, description collisions (Jaccard \u2265 0.5), and dark skills (no trigger phrases). Mechanical checks only \u2014 pair with setup-audit for semantic review of whether your rules earn their keep. Includes an optional routing-eval CLI that tests whether Claude actually picks the right skill for real intents.",
-      "source": "./plugins/skill-doctor",
       "category": "productivity",
       "homepage": "https://github.com/jdickey1/claude-skills"
     }

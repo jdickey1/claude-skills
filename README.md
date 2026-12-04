@@ -1,6 +1,6 @@
 # Claude Code Skills
 
-> **Production-tested skills for Claude Code** — security auditing, writing, and web tools that actually work.
+> **Production-tested skills for Claude Code** — content digests, writing, security auditing, Search Console analysis, and skill authoring.
 
 These skills extend [Claude Code](https://docs.anthropic.com/en/docs/claude-code) with specialized domain knowledge and workflows. They are not wrappers or thin prompts — each one encodes real methodology built from hands-on consulting work.
 
@@ -44,17 +44,9 @@ If these save you time, **[give the repo a star](https://github.com/jdickey1/cla
 - Persuasion frameworks: PAS, BAB, AIDA, FAB, 4Ps, plus classic direct response principles
 - Pre-publish checklist covering all quality gates
 
-### web-reader
-
-**Clean web page content extraction.** Fetches any URL and returns it as structured markdown for analysis. Simple, reliable, and useful as a building block for other workflows.
-
 ### digest
 
-**Universal web content analysis and capture.** Fetches any URL — articles, blog posts, documentation, X/Twitter posts — analyzes the content, saves structured analysis to Obsidian, and recommends actionable uses including content ideas, action items, and project connections. X/Twitter links get specialized 3-tier fetch logic; all other URLs use clean markdown extraction. **Video support:** X/Twitter posts with native video are automatically downloaded and transcribed using faster-whisper (CPU-optimized, capped at 80% CPU usage).
-
-### visual-package
-
-**Clone an incumbent visual system** for posters, carousels, one-pagers, leave-behinds, and clip packets. Generic gate only. If a shop overlay skill named `shop-visuals` is installed, load it; that overlay owns runbooks and stems.
+**Universal web content analysis and capture.** Fetches any URL — articles, blog posts, documentation, X/Twitter posts — analyzes the content, saves structured analysis to Obsidian, and recommends actionable uses including content ideas, action items, and project connections. X/Twitter links get specialized 3-tier fetch logic; all other URLs use clean markdown extraction. **Video support:** X/Twitter posts with native video are automatically downloaded and transcribed using faster-whisper (CPU-optimized, capped at 80% CPU usage). **Batch mode:** five or more URLs get a triage table (skip, card, or full depth), one fetch per URL, and a keep/try/ignore synthesis matrix.
 
 ### skill-creator
 
@@ -63,7 +55,16 @@ If these save you time, **[give the repo a star](https://github.com/jdickey1/cla
 - 7-phase lifecycle: capture intent → draft → RED/GREEN test → REFACTOR/harden → learning instrumentation → description optimization → package
 - Eval system with HTML viewer, benchmarking, and blind A/B comparison
 - Self-improving learning loops: skills emit structured events, accumulate patterns, and propose their own improvements
+- Static skill lint (formerly skill-doctor): invalid frontmatter, broken script references, orphan scripts, description collisions, and dark skills
 - Built on [Anthropic's skill-creator](https://github.com/anthropics/claude-plugins-official) eval infrastructure and [superpowers](https://github.com/obra/superpowers) TDD methodology (MIT)
+
+### gsc-bigquery
+
+**Google Search Console analysis over BigQuery bulk exports.** SQL query templates for anonymous traffic, content decay, cannibalization, query-shape segments, forecasting, and anomaly detection, run through the `bq` CLI.
+
+### google-contacts-mcp
+
+**Google Contacts MCP server.** Search, read, and label contacts, with additive-only field updates. OAuth credentials live in the macOS keychain.
 
 ---
 
@@ -80,9 +81,9 @@ If these save you time, **[give the repo a star](https://github.com/jdickey1/cla
 ```
 /plugins install security-audit@claude-skills
 /plugins install writing@claude-skills
-/plugins install web-reader@claude-skills
 /plugins install digest@claude-skills
 /plugins install skill-creator@claude-skills
+/plugins install gsc-bigquery@claude-skills
 ```
 
 Or browse with `/plugins` > **Discover** to see all available plugins.
@@ -109,7 +110,6 @@ Marketplace plugins update automatically when Claude Code syncs. You can also ma
 ## Requirements
 
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI
-- Playwright plugin (for live page inspection)
 - Node.js 18+ (for the automation tools)
 
 ---

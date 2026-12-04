@@ -91,22 +91,25 @@ The result is a skill that gets more accurate and more robust with every use, wi
 
 ```
 skill-creator/
-├── SKILL.md                          # Main skill — 7-phase lifecycle
-├── LICENSE                           # MIT
-├── README.md                         # This file
-├── references/
-│   ├── skill-structure.md            # CSO schema and SKILL.md spec
-│   ├── cso-guide.md                  # Canonical Skill Object methodology
-│   ├── bulletproofing.md             # Pressure testing and hardening patterns
-│   └── learning-loops.md             # Learning event schema and accumulation
-├── eval-viewer/
-│   └── index.html                    # HTML viewer for A/B eval results
-├── assets/
-│   └── eval-comparison-schema.json   # Schema for eval result files
-└── scripts/
-    ├── run_eval.py                    # Run baseline and with-skill evals
-    ├── grade_eval.py                  # Grade and score eval runs
-    └── promote_learnings.py          # Analyze learning logs, propose improvements
+├── LICENSE                                  # MIT
+├── README.md                                # This file
+└── skills/skill-creator/
+    ├── SKILL.md                             # Lifecycle, house conventions, lint
+    ├── agents/                              # grader, comparator, analyzer
+    ├── assets/eval_review.html              # Trigger-eval review template
+    ├── eval-viewer/                         # generate_review.py + viewer.html
+    ├── references/                          # workflow-detail, lint, expires-when,
+    │                                        # learning-loops, autoresearch, schemas, ...
+    └── scripts/
+        ├── run_eval.py, run_loop.py         # Evals and description optimization
+        ├── aggregate_benchmark.py           # Benchmark from graded runs
+        ├── improve_description.py
+        ├── promote_learnings.py             # Learning log → improvement proposals
+        ├── generate_dashboard.py            # Autoresearch dashboard
+        ├── package_skill.py
+        ├── skill-doctor.mjs                 # Static skill lint (formerly the skill-doctor plugin)
+        ├── skill-routing-eval.mjs           # Live routing eval
+        └── test/                            # node --test scripts/test/
 ```
 
 ---
