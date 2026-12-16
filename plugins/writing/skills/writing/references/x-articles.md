@@ -12,18 +12,20 @@ Dan Koe's X Article hit 150M+ views with 900K followers. The algorithm artificia
 
 ## Algorithm Signals That Matter
 
-X Articles inherit the same engagement weights as posts, but dwell time and scroll depth add additional signals:
+X Articles inherit the same open-source weights as posts (`xai-org/x-algorithm@613091db`, Dec 15, 2026), with native on-platform dwell and click-dwell adding continuous lift (weights multiply predicted probabilities, not counts):
 
-| Signal | Weight | How Articles Trigger It |
-|--------|--------|------------------------|
-| Reply to discussion question | **27x** (150x if author replies back) | Specific, debatable closing question |
-| Bookmark | **10x** | Reference-quality analysis with specific data |
-| Quote tweet | **25x** | Quotable bold-text lines worth adding commentary to |
-| Profile click | **12x** | Consistent expertise, unique perspective |
-| Dwell time | Bonus multiplier | Short paragraphs + whitespace = readers scroll through |
-| Expand click | Feed signal | Title + opening must create genuine curiosity gap |
+| Signal | Published Weight | How Articles Trigger It |
+|--------|------------------|------------------------|
+| Copy-link share | **20.0** (~28x like) | Specific numbers, filings, and mechanics worth forwarding to a colleague |
+| Reply between mutual followers | **20.0** (`5.0` + `15.0` boost) | Debatable closing question answered inside your mutual niche circle |
+| Quote tweet | **7.0** (~10x like) | Falsifiable claims and bolded takeaways insiders quote with commentary (now beats plain replies) |
+| Plain reply | **5.0** (~7x like) | Specific, debatable closing question |
+| Follow author | **4.0** (~5.6x like) | Consistent domain depth that converts strangers |
+| Click-dwell / continuous dwell | `0.385` / `0.0075` per sec | Short paragraphs + whitespace + curiosity gap keep readers scrolling |
+| Bookmarks / profile click | **0.0** | Zero direct ranking weight (keep as quality proxies only) |
+| Not interested / mute | **-61.8** / **-58.8** | Off-topic takes or baiting titles erode reach across a 2,048-action reader history |
 
-**The single most valuable structural choice:** End every article with a specific, debatable question that industry experts feel personally compelled to answer. Then reply to the replies. That interaction loop is worth 150 likes per reply chain.
+**The two highest-leverage structural choices:** Make the analysis specific enough that a reader copies the link to forward it (`20.0`) or quotes a claim with their own take (`7.0`), and end with a specific, debatable question that invites replies from mutuals (`20.0`) and peers (`5.0`).
 
 ## The Curiosity Gap (Most Important Concept)
 

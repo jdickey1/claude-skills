@@ -2,27 +2,36 @@
 
 > **Headlines are 80% of the work.** For hook formulas, testing methodology, and platform-specific headline optimization, see [headlines.md](headlines.md).
 
-## Algorithm Reality (Open-Source Weights)
+## Algorithm Reality (Open-Source Weights, Dec 15, 2026)
 
-The For You feed uses a Grok-based transformer predicting 19 engagement signals per post per user. Engagement weights from X's open-source algorithm code:
+The For You feed uses a Grok-based transformer predicting engagement probabilities per post per user (`xai-org/x-algorithm`, commit `613091db`, checked 2026-12-15). **Weights multiply predicted probabilities, not raw counts.**
 
-| Action | Weight (vs. Like) | What Drives It |
-|--------|-------------------|---------------|
-| Reply + author response | **150x** | Provocative framing, debatable questions, then RESPONDING to replies |
-| Reply | **27x** | Questions experts feel compelled to answer, disagreement |
-| Quote tweet | **25x** | Strong takes worth adding commentary to |
-| Repost | **20x** | Quotable lines, insider insights worth sharing |
-| Bookmark | **10x** | Reference-quality information, specific data |
-| Profile click | **12x** | Consistent expertise, unique perspective |
-| Like | **1x** (baseline) | Agreement, useful information |
+| Action | Published Weight | Ratio vs. Like (`0.708`) | What Drives It |
+|--------|------------------|--------------------------|----------------|
+| Post video (`PostVideoWeight`) | **25.0** | ~35x | Someone re-posting/reacting to your clip (caveat: X has not documented whether this tracks "Post Video" or "React with Video," and `P(post_video)` is likely tiny on most posts) |
+| Copy-link share | **20.0** | ~28x | Reference-grade facts or analysis worth forwarding to a colleague |
+| Reply between mutual followers | **20.0** (`5.0` + `15.0` boost) | ~28x | Substantive back-and-forth inside your mutual niche circle |
+| Quote tweet | **7.0** | ~10x | Falsifiable claims, sharp numbers, or takes insiders want to quote with commentary (now beats plain replies) |
+| Plain reply | **5.0** | ~7x | Specific, debatable questions experts feel compelled to answer |
+| Share via DM | **5.0** | ~7x | Useful intel worth sending privately |
+| Follow author | **4.0** | ~5.6x | Consistent niche expertise that earns a follow from the post |
+| General share | **2.118** | ~3x | Broadly shareable takes |
+| Repost | **1.0** | ~1.4x | Clean, quotable lines |
+| Like | **0.708** | 1x (baseline) | Agreement, useful information |
+| Click-dwell / continuous dwell | `0.385` / `0.0075` per sec | — | Short paragraphs, whitespace, hooks that hold attention |
+| Bookmarks, profile click, 10s video view (`VqvWeight`), video open | **0.0** | 0x | Zero direct ranking weight (keep bookmarkability only as a proxy for copy-link/dwell) |
+| Block author | **-31.2** | -44x | Alienating readers |
+| Mute author | **-58.8** | -83x | Repetitive or noisy posting |
+| Not interested | **-61.8** | -87x | Off-niche posts, cheap outrage bait, or spammy formatting (now heavier than mute) |
+| Report | **-234.0** | -330x | Policy violations, spam |
 
-**The single most valuable thing you can do:** Post something that provokes a reply, then reply back. That interaction is worth 150 likes.
+**Two structural rules from the Dec 15 update:**
+- **Doubled reader history (`MaxSeqLengthScoring`: `1,024 -> 2,048`):** The ranker reads twice as many recent user actions. Topical consistency compounds over a longer window, and off-niche posts that trigger `not_interested` (`-61.8`) linger longer.
+- **Video-only list gates (no VQV bonus):** `VqvWeight` (10s view) and video opens score `0.0`, while expected watch time adds `0.005`/s. Posts enter X's video-only lists only if **every** media attachment runs longer than 10 seconds (never mix a photo or ≤10s clip into a video post), and X keeps only one copy of a shared video file per feed.
 
-Video gets an explicit bonus (VQV weight). Text/image posts don't.
+### Time Decay & Cutoff
 
-### Time Decay
-
-Posts lose approximately half their visibility score every six hours. The first 30-60 minutes are critical. Rapid early engagement dramatically outperforms slow accumulation.
+Posts are dropped from For You at **48 hours** (`MAX_POST_AGE`), and cold-start candidates cap at **2 hours**. The first 30-60 minutes are critical for building early momentum and engaging with mutual replies.
 
 ## What the Algorithm Does NOT Use
 
@@ -47,9 +56,9 @@ The author diversity scorer applies exponential decay. Post 1 gets full score. E
 
 **Quality over quantity.** Three posts that each trigger replies and reposts beat five posts where the last three get buried.
 
-### 3. Design for Replies, Not Just Likes
+### 3. Design for Copy-Links, Quotes, and Mutual Replies (Not Likes)
 
-Replies are 27x more valuable than likes. Reply + your response = 150x. At least one post per day should end with a specific, debatable question experts feel compelled to answer.
+Copy-link shares (`20.0`) and mutual-follow replies (`20.0`) lead text scoring, and quotes (`7.0`) now beat plain replies (`5.0`) while reposts sit at `1.0`. Write claims specific enough to forward to a colleague or quote-tweet with commentary, and end substantive posts with a specific, debatable question experts feel compelled to answer without drifting into cheap outrage that risks `not_interested` (`-61.8`).
 
 - Good: "Is self-supplied datacenter power a permanent feature, or a transitional phase?"
 - Bad: "What do you think?" (generic, no one feels compelled)
@@ -150,15 +159,15 @@ Don't post the same structure every day. Mix across days:
 
 | Format | Frequency | Algorithm Signal |
 |--------|-----------|-----------------|
-| Hot take / bold claim | Daily | P(reply), P(repost) |
-| Stat callout with context | Daily | P(dwell), P(bookmark) |
-| Thread (5-7 tweets) | 2-3x/week | Extended engagement, P(follow) |
-| Expert question | Daily | P(reply), design to trigger 150x signal |
-| Contrarian framing | 2-3x/week | P(reply), P(quote_tweet) |
+| Hot take / bold claim | Daily | P(quote) (7.0), P(reply) (5.0) — guard against P(not_interested) (-61.8) |
+| Stat callout / checklist with context | Daily | P(copy_link) (20.0), P(dwell) |
+| Thread (5-7 tweets) | 2-3x/week | P(dwell), P(quote), P(follow) (4.0) |
+| Expert question | Daily | P(mutual_reply) (20.0), P(reply) (5.0) |
+| Standalone native video (>10s, no mixed photo) | When visual/tape earns it | Video-only lists, watch time (0.005/s), P(post_video) (25.0) |
 
 ## Timing
 
 - Best windows: 9-11 AM and 2-4 PM in audience timezone
-- Post daily for algorithm favorability
-- Engage with first replies within 30-60 minutes (critical for the 150x reply signal)
-- 80/20 split: 80% value, 20% promotional
+- Post daily for algorithm favorability; space posts 2-3 hours apart (author-diversity decay)
+- Engage with first replies within 30-60 minutes, prioritizing mutual followers (20.0 vs 5.0)
+- 80/20 split: 80% value, 20% promotional; stay tightly in-lane (`MaxSeqLengthScoring` 2,048 + `not_interested` -61.8)
