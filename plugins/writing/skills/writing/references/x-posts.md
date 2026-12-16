@@ -2,13 +2,12 @@
 
 > **Headlines are 80% of the work.** For hook formulas, testing methodology, and platform-specific headline optimization, see [headlines.md](headlines.md).
 
-## Algorithm Reality (Open-Source Weights, Dec 15, 2026)
+## Algorithm Reality (Open-Source Code Defaults, Dec 15, 2026)
 
-The For You feed uses a Grok-based transformer predicting engagement probabilities per post per user (`xai-org/x-algorithm`, commit `613091db`, checked 2026-12-15). **Weights multiply predicted probabilities, not raw counts.**
+The For You feed uses a Grok-based transformer predicting engagement probabilities per post per user (`xai-org/x-algorithm`, commit `613091db`, checked 2026-12-15). These values are **open-source code defaults** (production feature switches may override them), and **every weight multiplies a predicted probability `P(action)`, not raw engagement counts** (actual lift = `weight * unmeasured P(action)`).
 
-| Action | Published Weight | Ratio vs. Like (`0.708`) | What Drives It |
-|--------|------------------|--------------------------|----------------|
-| Post video (`PostVideoWeight`) | **25.0** | ~35x | Someone re-posting/reacting to your clip (caveat: X has not documented whether this tracks "Post Video" or "React with Video," and `P(post_video)` is likely tiny on most posts) |
+| Action | Code Default Weight | Weight Ratio vs. Like (`0.708`, per unit P) | What Drives It |
+|--------|---------------------|---------------------------------------------|----------------|
 | Copy-link share | **20.0** | ~28x | Reference-grade facts or analysis worth forwarding to a colleague |
 | Reply between mutual followers | **20.0** (`5.0` + `15.0` boost) | ~28x | Substantive back-and-forth inside your mutual niche circle |
 | Quote tweet | **7.0** | ~10x | Falsifiable claims, sharp numbers, or takes insiders want to quote with commentary (now beats plain replies) |
@@ -16,27 +15,31 @@ The For You feed uses a Grok-based transformer predicting engagement probabiliti
 | Share via DM | **5.0** | ~7x | Useful intel worth sending privately |
 | Follow author | **4.0** | ~5.6x | Consistent niche expertise that earns a follow from the post |
 | General share | **2.118** | ~3x | Broadly shareable takes |
-| Repost | **1.0** | ~1.4x | Clean, quotable lines |
+| Repost | **1.0** | ~1.4x | Clean, shareable lines |
 | Like | **0.708** | 1x (baseline) | Agreement, useful information |
-| Click-dwell / continuous dwell | `0.385` / `0.0075` per sec | — | Short paragraphs, whitespace, hooks that hold attention |
-| Bookmarks, profile click, 10s video view (`VqvWeight`), video open | **0.0** | 0x | Zero direct ranking weight (keep bookmarkability only as a proxy for copy-link/dwell) |
+| Click-dwell / continuous dwell | `0.385` / `0.0075` per sec | continuous | Short paragraphs, whitespace, hooks that hold attention |
+| Expected video watch time | `0.005` per sec | continuous | Pacing and visual payoff that keep viewers watching (per Dec 15 code review) |
+| Post video (`PostVideoWeight`, undocumented) | **25.0** | ~35x (unmeasured P) | Undocumented action (hypothesized "Post Video" repost-with-credit or "React with Video"); `P(post_video)` is unmeasured and likely near zero on most posts |
+| Bookmarks, profile click, 10s video view (`VqvWeight`), video open | **0.0** | 0x | Zero direct ranking weight (keep bookmarkability only as a proxy for copy-link and dwell) |
 | Block author | **-31.2** | -44x | Alienating readers |
 | Mute author | **-58.8** | -83x | Repetitive or noisy posting |
 | Not interested | **-61.8** | -87x | Off-niche posts, cheap outrage bait, or spammy formatting (now heavier than mute) |
 | Report | **-234.0** | -330x | Policy violations, spam |
 
-**Two structural rules from the Dec 15 update:**
-- **Doubled reader history (`MaxSeqLengthScoring`: `1,024 -> 2,048`):** The ranker reads twice as many recent user actions. Topical consistency compounds over a longer window, and off-niche posts that trigger `not_interested` (`-61.8`) linger longer.
-- **Video-only list gates (no VQV bonus):** `VqvWeight` (10s view) and video opens score `0.0`, while expected watch time adds `0.005`/s. Posts enter X's video-only lists only if **every** media attachment runs longer than 10 seconds (never mix a photo or ≤10s clip into a video post), and X keeps only one copy of a shared video file per feed.
+**Code defaults vs. strategic inferences from the Dec 15 release:**
+- **Doubled reader history (code default):** `MaxSeqLengthScoring` rose from `1,024` to `2,048` recent user actions. *Strategic inference:* topical consistency likely compounds over a longer window, while off-niche posts that trigger `not_interested` (`-61.8`) linger longer in a reader's history.
+- **Media deduplication (code default):** `vm-ranker/scoring/content_dedup.rs` deduplicates duplicate media (`content_media_ids`, `content_media_md5s`, `content_media_source_post_ids`) down to the top-scoring copy per feed. *Operational rule:* do not expect two accounts uploading the same clip to both appear in a reader's feed; cross-post by cutting a distinct moment/angle or quote-tweeting the primary post.
+- **Video-only eligibility (no VQV bonus):** `VqvWeight` (10s view) and video opens remain `0.0` in `param.rs`. Per Dec 15 code analysis, video-only surfaces require **every** media asset in the post to run longer than 10 seconds (never mix a static photo or <=10s clip into a video post).
 
-### Time Decay & Cutoff
+### Age Cutoff & Early Window
 
-Posts are dropped from For You at **48 hours** (`MAX_POST_AGE`), and cold-start candidates cap at **2 hours**. The first 30-60 minutes are critical for building early momentum and engaging with mutual replies.
+- **Code defaults (`config.rs`):** Posts leave For You at **48 hours** (`MAX_POST_AGE`), and cold-start candidates cap at **2 hours**.
+- **Operational heuristic:** The first 30-60 minutes remain the highest-leverage window for responding to early replies, especially from mutual followers.
 
 ## What the Algorithm Does NOT Use
 
-- **Hashtags**: The For You algorithm literally does not parse them. They only affect Search/Explore (a separate system). Skip them entirely.
-- **Post text for ranking**: Text is only checked against user muted keywords, never fed to the ML ranking model.
+- **Hashtags**: The For You algorithm does not parse them. They only affect Search/Explore (a separate system). Skip them entirely.
+- **Engagement-bait prompts**: Asking for likes, replies, or link copies risks spam/bait labeling rather than organic lift.
 
 ## Posting Strategy
 
@@ -54,23 +57,24 @@ Self-reply: "Full analysis: [link]"
 
 The author diversity scorer applies exponential decay. Post 1 gets full score. Each subsequent post from the same account gets a diminishing multiplier. By Post 5, visibility is heavily penalized. Space 2-3 hours apart minimum.
 
-**Quality over quantity.** Three posts that each trigger replies and reposts beat five posts where the last three get buried.
+**Quality over quantity.** Three posts that each trigger copy-links, quotes, and mutual replies beat five posts where the last three get buried.
 
 ### 3. Design for Copy-Links, Quotes, and Mutual Replies (Not Likes)
 
-Copy-link shares (`20.0`) and mutual-follow replies (`20.0`) lead text scoring, and quotes (`7.0`) now beat plain replies (`5.0`) while reposts sit at `1.0`. Write claims specific enough to forward to a colleague or quote-tweet with commentary, and end substantive posts with a specific, debatable question experts feel compelled to answer without drifting into cheap outrage that risks `not_interested` (`-61.8`).
+Copy-link shares (`20.0`) and mutual-follow replies (`20.0`) lead text scoring, and quotes (`7.0`) now beat plain replies (`5.0`) while reposts sit at `1.0`. Write claims specific enough to forward to a colleague or quote-tweet with commentary, and end substantive posts with a single-clause, debatable question experts feel compelled to answer without drifting into cheap outrage that risks `not_interested` (`-61.8`).
 
-- Good: "Is self-supplied datacenter power a permanent feature, or a transitional phase?"
+- Good: "Which single constraint will decide which Texas data center projects actually energize by 2028?"
 - Bad: "What do you think?" (generic, no one feels compelled)
 - Bad: "What's your take?" (LinkedIn-style, feels off-platform on X)
+- Bad: Two-part `"Should X, or does Y?"` questions (banned by writing skill; keep to one clause)
 
 ### 4. Use @ Mentions Consistently
 
-Tag companies/organizations mentioned in every post. Creates notification-driven engagement and potential reposts from tagged accounts.
+Tag companies/organizations mentioned in every post. Creates notification-driven engagement and potential replies, quotes, or reposts from tagged accounts.
 
 ### 5. End with the Strongest Line (NEVER Recycle)
 
-The final line triggers the repost impulse. Don't end with a URL, hashtag string, or "Read more at..."
+The final line triggers the quote-tweet or copy-link share impulse. Don't end with a URL, hashtag string, or "Read more at..."
 
 A strong closer works ONCE. Never reuse a closing line across posts. The audience remembers, and repetition trains the algorithm to predict low engagement (already seen this, low dwell time). Generate a fresh closer every time.
 
@@ -98,7 +102,7 @@ When a post runs long, shorten the notation before you cut a fact. These are X-o
 
 [1-2 sentences: proof, analysis, insider detail]
 
-[Closing line: quotable, repostable, strongest take, ORIGINAL every time]
+[Closing line: quotable, forwardable, strongest take, ORIGINAL every time]
 
 @relevant_accounts
 ```
@@ -159,11 +163,11 @@ Don't post the same structure every day. Mix across days:
 
 | Format | Frequency | Algorithm Signal |
 |--------|-----------|-----------------|
-| Hot take / bold claim | Daily | P(quote) (7.0), P(reply) (5.0) — guard against P(not_interested) (-61.8) |
+| Hot take / bold claim | Daily | P(quote) (7.0), P(reply) (5.0); guard against P(not_interested) (-61.8) |
 | Stat callout / checklist with context | Daily | P(copy_link) (20.0), P(dwell) |
 | Thread (5-7 tweets) | 2-3x/week | P(dwell), P(quote), P(follow) (4.0) |
 | Expert question | Daily | P(mutual_reply) (20.0), P(reply) (5.0) |
-| Standalone native video (>10s, no mixed photo) | When visual/tape earns it | Video-only lists, watch time (0.005/s), P(post_video) (25.0) |
+| Standalone native video (>10s, no mixed photo) | When visual/tape earns it | Video-only surfaces, expected watch time (0.005/s) |
 
 ## Timing
 
