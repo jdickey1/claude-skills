@@ -6,24 +6,20 @@
 
 X's algorithm treats Articles as native content. No link penalty. Higher dwell time (users stay on-platform). Permanent placement on your profile. Full formatting: headers, bold, embedded media.
 
-Dan Koe's X Article hit 150M+ views with 900K followers. The algorithm artificially boosts Article distribution because X needs adoption of the format. This is a temporary arbitrage window.
+Dan Koe's X Article hit 150M+ views with 900K followers (historical observation; any explicit Article boost is unverified in open-source code defaults, though native on-platform dwell avoids link-out drop-off).
 
 **Key data:** Non-Premium accounts posting external links get zero median engagement (March 2025 onwards). Native Articles bypass that entirely.
 
 ## Algorithm Signals That Matter
 
-X Articles inherit the same engagement weights as posts, but dwell time and scroll depth add additional signals:
+X Articles inherit the same open-source code defaults as posts (canonical table in [x-posts.md](x-posts.md#algorithm-reality-open-source-code-defaults-dec-15-2026); `xai-org/x-algorithm@613091db`, where weights multiply predicted probabilities, not counts). The signals that matter most for long-form Articles:
 
-| Signal | Weight | How Articles Trigger It |
-|--------|--------|------------------------|
-| Reply to discussion question | **27x** (150x if author replies back) | Specific, debatable closing question |
-| Bookmark | **10x** | Reference-quality analysis with specific data |
-| Quote tweet | **25x** | Quotable bold-text lines worth adding commentary to |
-| Profile click | **12x** | Consistent expertise, unique perspective |
-| Dwell time | Bonus multiplier | Short paragraphs + whitespace = readers scroll through |
-| Expand click | Feed signal | Title + opening must create genuine curiosity gap |
+- **Copy-link shares (`20.0`) & mutual-follow replies (`20.0`):** Lead text scoring (`Like = 0.708`). Write specifics concrete enough to forward to a colleague, and engage with replies from mutuals.
+- **Quotes (`7.0`) > plain replies (`5.0`):** Falsifiable claims and bolded takeaways insiders quote with their own commentary now outscore plain replies.
+- **Discrete click-dwell (`0.385`) & continuous dwell (`0.0075` per sec):** Short 1-2 sentence paragraphs, whitespace, and a genuine curiosity gap keep readers expanding and scrolling.
+- **Zero-weight signals (`0.0`) & negative risk:** Bookmarks and profile clicks carry `0.0` direct weight (use them only as quality proxies). Avoid baiting titles or off-niche drift that trigger `not_interested` (`-61.8`, heavier than mute at `-58.8`) across the `2,048`-action reader history window.
 
-**The single most valuable structural choice:** End every article with a specific, debatable question that industry experts feel personally compelled to answer. Then reply to the replies. That interaction loop is worth 150 likes per reply chain.
+**The two highest-leverage structural choices:** Make the analysis specific enough that a reader copies the link to forward it (`20.0`) or quotes a claim with their own take (`7.0`), and end with a single-clause, debatable question that invites replies from mutuals (`20.0`) and peers (`5.0`).
 
 ## The Curiosity Gap (Most Important Concept)
 
@@ -84,9 +80,9 @@ Hard limit. Anything over 800 gets flagged by the programmatic pre-check. The be
 
 Every article MUST end with a specific, debatable question. This is the #1 reply driver.
 
-**Works:**
-- "What's your read: is self-supplied datacenter power a permanent feature, or a transitional phase?"
-- "Should ERCOT study the Entergy-Meta model as a framework for managing concentrated load, or does Texas's deregulated structure make it fundamentally inapplicable?"
+**Works (single-clause questions only; avoid two-part `"X, or Y?"` splits):**
+- "What single bottleneck will decide whether self-supplied datacenter power becomes permanent in Texas?"
+- "Which piece of the Entergy-Meta concentrated-load model actually transfers to ERCOT's deregulated market?"
 - "Where's the line between 'water-conscious design' and 'we added a recycling bullet point to the permit application'?"
 
 **Fails:**

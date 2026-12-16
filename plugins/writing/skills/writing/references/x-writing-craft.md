@@ -7,7 +7,7 @@
 Every post must pass these four tests before posting:
 
 ### 1. Genuine Value Test
-Ask: "Would I bookmark this if someone else wrote it?"
+Ask: "Would I copy-link this to a colleague or save it if someone else wrote it?"
 
 **Avoid:**
 - Recycled advice said a thousand times
@@ -30,7 +30,7 @@ People follow because you taught them how to use something, not because you noti
 ### 3. Natural Engagement Test
 Never beg for engagement ("like if you agree"). Structure the post to invite it naturally.
 
-**For bookmarks:** Use "here's how" or "how to" or "do this" in the hook. Make the first line so clear and valuable the bookmark happens instinctively.
+**For copy-link shares & reference value (bookmarks score 0.0 directly in X's code defaults, but the same craft drives copy-link shares at 20.0 and dwell):** Use "here's how" or "how to" or "do this" in the hook. Make the first line so clear and useful that a reader forwards or saves it instinctively.
 
 **For replies:**
 - Option A (Controversial stance): "GPT-5.2 now writes better copy than Claude, Gemini, and Grok all together, here's the proof"
@@ -160,7 +160,7 @@ This beats the clean three-line parallel ("The X wins. The Y wins. Z chooses.") 
 
 ## Pre-Post Checklist
 
-- [ ] Would I bookmark this if someone else wrote it?
+- [ ] Would I copy-link this to a colleague or save it if someone else wrote it?
 - [ ] Does it teach something implementable today?
 - [ ] Is the structure scannable in one second?
 - [ ] Does it have my recognizable style?
