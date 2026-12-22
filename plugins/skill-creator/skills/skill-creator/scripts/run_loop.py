@@ -18,7 +18,7 @@ from pathlib import Path
 import anthropic
 
 from scripts.generate_report import generate_html
-from scripts.improve_description import improve_description
+from scripts.improve_description import EFFORT_LEVELS, EffortLevel, improve_description
 from scripts.run_eval import find_project_root, run_eval
 from scripts.utils import parse_skill_md
 
@@ -60,6 +60,7 @@ def run_loop(
     verbose: bool,
     live_report_path: Path | None = None,
     log_dir: Path | None = None,
+    effort: EffortLevel = "medium",
 ) -> dict:
     """Run the eval + improvement loop."""
     project_root = find_project_root()
@@ -209,6 +210,7 @@ def run_loop(
             model=model,
             log_dir=log_dir,
             iteration=iteration,
+            effort=effort,
         )
         improve_elapsed = time.time() - t0
 
@@ -257,6 +259,15 @@ def main():
     parser.add_argument("--trigger-threshold", type=float, default=0.5, help="Trigger rate threshold")
     parser.add_argument("--holdout", type=float, default=0.4, help="Fraction of eval set to hold out for testing (0 to disable)")
     parser.add_argument("--model", required=True, help="Model for improvement")
+    parser.add_argument(
+        "--effort",
+        default="medium",
+        choices=list(EFFORT_LEVELS),
+        help=(
+            "Effort level for adaptive-thinking models (default: medium; "
+            "ignored on pre-4.6 models; xhigh requires Claude 4.7+)"
+        ),
+    )
     parser.add_argument("--verbose", action="store_true", help="Print progress to stderr")
     parser.add_argument("--report", default="auto", help="Generate HTML report at this path (default: 'auto' for temp file, 'none' to disable)")
     parser.add_argument("--results-dir", default=None, help="Save all outputs (results.json, report.html, log.txt) to a timestamped subdirectory here")
@@ -308,6 +319,7 @@ def main():
         verbose=args.verbose,
         live_report_path=live_report_path,
         log_dir=log_dir,
+        effort=args.effort,
     )
 
     # Save JSON output
