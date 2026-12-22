@@ -5,15 +5,61 @@ Takes eval results (from run_eval.py) and generates an improved description
 using Claude with extended thinking.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
-import anthropic
+if TYPE_CHECKING:
+    import anthropic
 
 from scripts.utils import parse_skill_md
+
+_LEGACY_THINKING_BUDGET_RE = re.compile(
+    r"(?:^|/|-)(?:3[-.]7|4[-.](?:0|1|5)|(?:opus|sonnet|haiku)-4-20\d{2}\d*)(?:$|[-:@])",
+    re.IGNORECASE,
+)
+
+
+def _uses_legacy_thinking_budget(model: str) -> bool:
+    """Return True for pre-4.6 models that still require manual budget_tokens."""
+    return bool(_LEGACY_THINKING_BUDGET_RE.search(model))
+
+
+def _thinking_request_kwargs(model: str, effort: str = "medium") -> dict[str, Any]:
+    """Build thinking/effort kwargs compatible with both Claude 5.x/4.6+ and legacy 4.5 models."""
+    if _uses_legacy_thinking_budget(model):
+        return {
+            "thinking": {
+                "type": "enabled",
+                "budget_tokens": 10000,
+            }
+        }
+    return {
+        "thinking": {"type": "adaptive"},
+        "output_config": {"effort": effort},
+    }
+
+
+def _extract_response_parts(content: list[Any]) -> tuple[str, str]:
+    """Extract thinking and text strings from a Messages API content block list."""
+    thinking_parts: list[str] = []
+    text_parts: list[str] = []
+    for block in content:
+        block_type = getattr(block, "type", None)
+        if block_type == "thinking":
+            thinking = getattr(block, "thinking", "") or ""
+            if thinking:
+                thinking_parts.append(thinking)
+        elif block_type == "text":
+            text = getattr(block, "text", "") or ""
+            if text:
+                text_parts.append(text)
+    return "\n".join(thinking_parts), "".join(text_parts)
 
 
 def improve_description(
@@ -27,6 +73,7 @@ def improve_description(
     test_results: dict | None = None,
     log_dir: Path | None = None,
     iteration: int | None = None,
+    effort: str = "medium",
 ) -> str:
     """Call Claude to improve the description based on eval results."""
     failed_triggers = [
@@ -111,24 +158,16 @@ I'd encourage you to be creative and mix up the style in different iterations si
 
 Please respond with only the new description text in <new_description> tags, nothing else."""
 
+    thinking_kwargs = _thinking_request_kwargs(model, effort=effort)
     response = client.messages.create(
         model=model,
         max_tokens=16000,
-        thinking={
-            "type": "enabled",
-            "budget_tokens": 10000,
-        },
+        **thinking_kwargs,
         messages=[{"role": "user", "content": prompt}],
     )
 
     # Extract thinking and text from response
-    thinking_text = ""
-    text = ""
-    for block in response.content:
-        if block.type == "thinking":
-            thinking_text = block.thinking
-        elif block.type == "text":
-            text = block.text
+    thinking_text, text = _extract_response_parts(response.content)
 
     # Parse out the <new_description> tags
     match = re.search(r"<new_description>(.*?)</new_description>", text, re.DOTALL)
@@ -145,30 +184,22 @@ Please respond with only the new description text in <new_description> tags, not
         "over_limit": len(description) > 1024,
     }
 
-    # If over 1024 chars, ask the model to shorten it
+    # If over 1024 chars, ask the model to shorten it while preserving
+    # assistant thinking blocks intact for Claude 5.6 prefix checks.
     if len(description) > 1024:
         shorten_prompt = f"Your description is {len(description)} characters, which exceeds the hard 1024 character limit. Please rewrite it to be under 1024 characters while preserving the most important trigger words and intent coverage. Respond with only the new description in <new_description> tags."
         shorten_response = client.messages.create(
             model=model,
             max_tokens=16000,
-            thinking={
-                "type": "enabled",
-                "budget_tokens": 10000,
-            },
+            **thinking_kwargs,
             messages=[
                 {"role": "user", "content": prompt},
-                {"role": "assistant", "content": text},
+                {"role": "assistant", "content": response.content},
                 {"role": "user", "content": shorten_prompt},
             ],
         )
 
-        shorten_thinking = ""
-        shorten_text = ""
-        for block in shorten_response.content:
-            if block.type == "thinking":
-                shorten_thinking = block.thinking
-            elif block.type == "text":
-                shorten_text = block.text
+        shorten_thinking, shorten_text = _extract_response_parts(shorten_response.content)
 
         match = re.search(r"<new_description>(.*?)</new_description>", shorten_text, re.DOTALL)
         shortened = match.group(1).strip().strip('"') if match else shorten_text.strip().strip('"')
@@ -196,6 +227,12 @@ def main():
     parser.add_argument("--skill-path", required=True, help="Path to skill directory")
     parser.add_argument("--history", default=None, help="Path to history JSON (previous attempts)")
     parser.add_argument("--model", required=True, help="Model for improvement")
+    parser.add_argument(
+        "--effort",
+        default="medium",
+        choices=["low", "medium", "high", "xhigh", "max"],
+        help="Effort level for adaptive-thinking models (default: medium)",
+    )
     parser.add_argument("--verbose", action="store_true", help="Print thinking to stderr")
     args = parser.parse_args()
 
@@ -216,6 +253,8 @@ def main():
         print(f"Current: {current_description}", file=sys.stderr)
         print(f"Score: {eval_results['summary']['passed']}/{eval_results['summary']['total']}", file=sys.stderr)
 
+    import anthropic
+
     client = anthropic.Anthropic()
     new_description = improve_description(
         client=client,
@@ -225,6 +264,7 @@ def main():
         eval_results=eval_results,
         history=history,
         model=args.model,
+        effort=args.effort,
     )
 
     if args.verbose:
