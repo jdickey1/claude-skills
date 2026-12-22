@@ -2,18 +2,142 @@
 """Improve a skill description based on eval results.
 
 Takes eval results (from run_eval.py) and generates an improved description
-using Claude with extended thinking.
+using Claude with adaptive thinking (4.6+/5.x) or legacy extended thinking (pre-4.6).
 """
 
+from __future__ import annotations
+
 import argparse
+from collections.abc import Sequence
 import json
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal, get_args
 
-import anthropic
+if TYPE_CHECKING:
+    import anthropic
 
 from scripts.utils import parse_skill_md
+
+EffortLevel = Literal["low", "medium", "high", "xhigh", "max"]
+EFFORT_LEVELS: tuple[EffortLevel, ...] = get_args(EffortLevel)
+
+# Matches pre-4.6 Claude model IDs (after stripping provider/ARN path prefixes)
+# that require manual budget_tokens instead of adaptive thinking. Bare "haiku"
+# resolves to claude-haiku-5-5 under current aliases and uses adaptive thinking.
+_LEGACY_THINKING_BUDGET_RE = re.compile(
+    r"(?:^|[.\-])claude-(?:"
+    r"(?:opus|sonnet|haiku)-4(?:"
+    r"[-.](?:0|1|5)(?:$|[-@](?:20\d{6}|v\d+|latest|thinking)(?:$|[-:@])|:[a-z0-9-]+$)"
+    r"|[-@]20\d{6}(?:$|[-:@])"
+    r"|-v\d+(?::\d+)?$"
+    r"|-latest$"
+    r"|$"
+    r")"
+    r"|4(?:[-.](?:0|1|5))?-(?:opus|sonnet|haiku)(?:$|[-:@])"
+    r"|3[-.]7(?:-(?:opus|sonnet|haiku))?(?:$|[-:@])"
+    r")",
+    re.IGNORECASE,
+)
+
+# Claude 4.6 supports adaptive thinking with low/medium/high/max effort,
+# while xhigh was introduced in Claude 4.7.
+_CLAUDE_4_6_RE = re.compile(
+    r"(?:^|[.\-])claude-(?:opus|sonnet)-4[-.]6(?:$|[-:@])",
+    re.IGNORECASE,
+)
+
+_NEW_DESCRIPTION_RE = re.compile(r"<new_description>(.*?)</new_description>", re.DOTALL)
+
+
+def _strip_provider_prefix(model: str) -> str:
+    """Return the trailing model segment after any provider/ARN slash prefix."""
+    return model.rsplit("/", 1)[-1]
+
+
+def _uses_legacy_thinking_budget(model: str) -> bool:
+    """Return True for pre-4.6 models that still require manual budget_tokens."""
+    return bool(_LEGACY_THINKING_BUDGET_RE.search(_strip_provider_prefix(model)))
+
+
+def _thinking_request_kwargs(model: str, effort: EffortLevel = "medium") -> dict[str, Any]:
+    """Build thinking/effort kwargs for Claude 4.6+/5.x and legacy pre-4.6 models.
+
+    Note: ``effort`` is ignored for pre-4.6 models; ``xhigh`` requires Claude 4.7+.
+    """
+    if effort not in EFFORT_LEVELS:
+        raise ValueError(f"Unsupported effort {effort!r}; expected one of {', '.join(EFFORT_LEVELS)}")
+    if _uses_legacy_thinking_budget(model):
+        return {
+            "thinking": {
+                "type": "enabled",
+                "budget_tokens": 10000,
+            }
+        }
+    if effort == "xhigh" and _CLAUDE_4_6_RE.search(_strip_provider_prefix(model)):
+        raise ValueError(
+            f"effort='xhigh' is not supported on {model}; use low, medium, high, or max"
+        )
+    return {
+        "thinking": {"type": "adaptive"},
+        "output_config": {"effort": effort},
+    }
+
+
+def _block_get(block: Any, key: str, default: Any = None) -> Any:
+    """Read a field from either an Anthropic SDK block object or a plain dict."""
+    if isinstance(block, dict):
+        return block.get(key, default)
+    return getattr(block, key, default)
+
+
+def _extract_response_parts(content: Sequence[Any]) -> tuple[str, str]:
+    """Extract thinking and text strings from a Messages API content block sequence."""
+    thinking_parts: list[str] = []
+    text_parts: list[str] = []
+    for block in content:
+        block_type = _block_get(block, "type")
+        if block_type == "thinking":
+            thinking = _block_get(block, "thinking", "") or ""
+            if thinking:
+                thinking_parts.append(thinking)
+        elif block_type == "text":
+            text = _block_get(block, "text", "") or ""
+            if text:
+                text_parts.append(text)
+    return "\n".join(thinking_parts), "".join(text_parts)
+
+
+def _parse_new_description(text: str) -> tuple[str, bool]:
+    """Extract the proposed description and whether <new_description> tags were matched."""
+    match = _NEW_DESCRIPTION_RE.search(text)
+    if match:
+        return match.group(1).strip().strip('"'), True
+    return text.strip().strip('"'), False
+
+
+def _validate_response(
+    *,
+    model: str,
+    stage: str,
+    stop_reason: str | None,
+    text: str,
+    description: str,
+    has_tag: bool,
+) -> None:
+    """Raise RuntimeError on refusals, incomplete max_tokens truncation, or empty output."""
+    if stop_reason == "refusal":
+        raise RuntimeError(f"Model {model!r} refused the {stage} request (stop_reason='refusal')")
+    if stop_reason == "max_tokens" and not has_tag:
+        raise RuntimeError(
+            f"Model {model!r} hit max_tokens during {stage} before closing <new_description> "
+            "(try a lower --effort level)"
+        )
+    if not text.strip() or not description:
+        raise RuntimeError(
+            f"Model {model!r} returned an empty description during {stage} (stop_reason={stop_reason!r})"
+        )
 
 
 def improve_description(
@@ -27,6 +151,7 @@ def improve_description(
     test_results: dict | None = None,
     log_dir: Path | None = None,
     iteration: int | None = None,
+    effort: EffortLevel = "medium",
 ) -> str:
     """Call Claude to improve the description based on eval results."""
     failed_triggers = [
@@ -111,81 +236,93 @@ I'd encourage you to be creative and mix up the style in different iterations si
 
 Please respond with only the new description text in <new_description> tags, nothing else."""
 
-    response = client.messages.create(
-        model=model,
-        max_tokens=16000,
-        thinking={
-            "type": "enabled",
-            "budget_tokens": 10000,
-        },
-        messages=[{"role": "user", "content": prompt}],
-    )
-
-    # Extract thinking and text from response
-    thinking_text = ""
-    text = ""
-    for block in response.content:
-        if block.type == "thinking":
-            thinking_text = block.thinking
-        elif block.type == "text":
-            text = block.text
-
-    # Parse out the <new_description> tags
-    match = re.search(r"<new_description>(.*?)</new_description>", text, re.DOTALL)
-    description = match.group(1).strip().strip('"') if match else text.strip().strip('"')
-
-    # Log the transcript
-    transcript: dict = {
+    thinking_kwargs = _thinking_request_kwargs(model, effort=effort)
+    transcript: dict[str, Any] = {
         "iteration": iteration,
+        "model": model,
+        "effort": effort,
         "prompt": prompt,
-        "thinking": thinking_text,
-        "response": text,
-        "parsed_description": description,
-        "char_count": len(description),
-        "over_limit": len(description) > 1024,
     }
-
-    # If over 1024 chars, ask the model to shorten it
-    if len(description) > 1024:
-        shorten_prompt = f"Your description is {len(description)} characters, which exceeds the hard 1024 character limit. Please rewrite it to be under 1024 characters while preserving the most important trigger words and intent coverage. Respond with only the new description in <new_description> tags."
-        shorten_response = client.messages.create(
+    try:
+        # Keep max_tokens at 16000 for non-streaming messages.create(); validate
+        # stop_reason below in case high/xhigh/max thinking exhausts the budget.
+        response = client.messages.create(
             model=model,
             max_tokens=16000,
-            thinking={
-                "type": "enabled",
-                "budget_tokens": 10000,
-            },
-            messages=[
-                {"role": "user", "content": prompt},
-                {"role": "assistant", "content": text},
-                {"role": "user", "content": shorten_prompt},
-            ],
+            **thinking_kwargs,
+            messages=[{"role": "user", "content": prompt}],
         )
 
-        shorten_thinking = ""
-        shorten_text = ""
-        for block in shorten_response.content:
-            if block.type == "thinking":
-                shorten_thinking = block.thinking
-            elif block.type == "text":
-                shorten_text = block.text
+        # Extract thinking and text from response
+        stop_reason = getattr(response, "stop_reason", None)
+        thinking_text, text = _extract_response_parts(response.content)
+        description, has_tag = _parse_new_description(text)
 
-        match = re.search(r"<new_description>(.*?)</new_description>", shorten_text, re.DOTALL)
-        shortened = match.group(1).strip().strip('"') if match else shorten_text.strip().strip('"')
+        transcript.update(
+            {
+                "stop_reason": stop_reason,
+                "thinking": thinking_text,
+                "response": text,
+                "parsed_description": description,
+                "char_count": len(description),
+                "over_limit": len(description) > 1024,
+            }
+        )
+        _validate_response(
+            model=model,
+            stage="description improvement",
+            stop_reason=stop_reason,
+            text=text,
+            description=description,
+            has_tag=has_tag,
+        )
 
-        transcript["rewrite_prompt"] = shorten_prompt
-        transcript["rewrite_thinking"] = shorten_thinking
-        transcript["rewrite_response"] = shorten_text
-        transcript["rewrite_description"] = shortened
-        transcript["rewrite_char_count"] = len(shortened)
-        description = shortened
+        # If over 1024 chars, ask the model to shorten it while preserving
+        # assistant thinking blocks intact across multi-turn requests (required
+        # by preserved-thinking prefix checks on Claude 5.x/extended-thinking models).
+        if len(description) > 1024:
+            shorten_prompt = f"Your description is {len(description)} characters, which exceeds the hard 1024 character limit. Please rewrite it to be under 1024 characters while preserving the most important trigger words and intent coverage. Respond with only the new description in <new_description> tags."
+            shorten_response = client.messages.create(
+                model=model,
+                max_tokens=16000,
+                **thinking_kwargs,
+                messages=[
+                    {"role": "user", "content": prompt},
+                    {"role": "assistant", "content": response.content},
+                    {"role": "user", "content": shorten_prompt},
+                ],
+            )
 
-    transcript["final_description"] = description
+            shorten_stop_reason = getattr(shorten_response, "stop_reason", None)
+            shorten_thinking, shorten_text = _extract_response_parts(shorten_response.content)
+            shortened, shorten_has_tag = _parse_new_description(shorten_text)
 
-    if log_dir:
-        log_dir.mkdir(parents=True, exist_ok=True)
-        log_file = log_dir / f"improve_iter_{iteration or 'unknown'}.json"
-        log_file.write_text(json.dumps(transcript, indent=2))
+            transcript.update(
+                {
+                    "rewrite_prompt": shorten_prompt,
+                    "rewrite_stop_reason": shorten_stop_reason,
+                    "rewrite_thinking": shorten_thinking,
+                    "rewrite_response": shorten_text,
+                    "rewrite_description": shortened,
+                    "rewrite_char_count": len(shortened),
+                }
+            )
+            _validate_response(
+                model=model,
+                stage="description shortening",
+                stop_reason=shorten_stop_reason,
+                text=shorten_text,
+                description=shortened,
+                has_tag=shorten_has_tag,
+            )
+            description = shortened
+
+        transcript["final_description"] = description
+    finally:
+        if log_dir:
+            log_dir.mkdir(parents=True, exist_ok=True)
+            log_file = log_dir / f"improve_iter_{iteration or 'unknown'}.json"
+            log_file.write_text(json.dumps(transcript, indent=2))
 
     return description
 
@@ -196,7 +333,16 @@ def main():
     parser.add_argument("--skill-path", required=True, help="Path to skill directory")
     parser.add_argument("--history", default=None, help="Path to history JSON (previous attempts)")
     parser.add_argument("--model", required=True, help="Model for improvement")
-    parser.add_argument("--verbose", action="store_true", help="Print thinking to stderr")
+    parser.add_argument(
+        "--effort",
+        default="medium",
+        choices=list(EFFORT_LEVELS),
+        help=(
+            "Effort level for adaptive-thinking models (default: medium; "
+            "ignored on pre-4.6 models; xhigh requires Claude 4.7+)"
+        ),
+    )
+    parser.add_argument("--verbose", action="store_true", help="Print progress to stderr")
     args = parser.parse_args()
 
     skill_path = Path(args.skill_path)
@@ -216,6 +362,8 @@ def main():
         print(f"Current: {current_description}", file=sys.stderr)
         print(f"Score: {eval_results['summary']['passed']}/{eval_results['summary']['total']}", file=sys.stderr)
 
+    import anthropic
+
     client = anthropic.Anthropic()
     new_description = improve_description(
         client=client,
@@ -225,6 +373,7 @@ def main():
         eval_results=eval_results,
         history=history,
         model=args.model,
+        effort=args.effort,
     )
 
     if args.verbose:
